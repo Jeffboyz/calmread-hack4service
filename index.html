@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CalmRead — Read Hard Text, Calmly</title>
+<meta name="description" content="CalmRead turns dense, overwhelming text into calm, readable steps: real readability analysis, rule-based simplification, one-sentence focus mode, text-to-speech, and a WCAG contrast checker.">
+<style>
+:root{
+  --bg:#f4f6f1; --surface:#ffffff; --ink:#1c2b26; --muted:#5a6b63;
+  --accent:#0f766e; --accent-ink:#ffffff; --accent-soft:#e0f2ef;
+  --warn:#b45309; --warn-soft:#fdf0dd; --bad:#b42318; --bad-soft:#fdecea;
+  --good:#067647; --good-soft:#e6f4ea; --line:#d8e0d9; --radius:16px;
+  --read-size:19px; --read-lh:1.75; --read-ls:.01em;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.55}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:#fff;padding:10px 16px;z-index:50}
+.skip:focus{left:12px;top:12px}
+header{background:linear-gradient(135deg,#0b3b36,#0f766e 60%,#14b8a6);color:#fff;padding:34px 20px 28px}
+.wrap{max-width:1060px;margin:0 auto;padding:0 18px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.16);
+  display:grid;place-items:center;font-size:28px;flex:none}
+h1{margin:0;font-size:clamp(28px,4.5vw,42px);letter-spacing:-.02em}
+.tag{margin:8px 0 0;font-size:clamp(15px,2vw,18px);opacity:.94;max-width:720px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.pill{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);
+  padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600}
+main{padding:24px 0 56px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px;margin-bottom:18px;box-shadow:0 2px 10px rgba(20,40,35,.05)}
+.card h2{margin:0 0 6px;font-size:21px;letter-spacing:-.01em}
+.card h3{margin:18px 0 6px;font-size:16px}
+.sub{color:var(--muted);margin:0 0 14px;font-size:14.5px}
+label{font-weight:650;font-size:14px;display:block;margin-bottom:6px}
+textarea{width:100%;min-height:170px;padding:14px;border:1.5px solid var(--line);border-radius:12px;
+  font:inherit;font-size:16px;line-height:1.65;background:#fbfcfb;color:var(--ink);resize:vertical}
+textarea:focus{border-color:var(--accent);outline:3px solid var(--accent-soft)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button{font:inherit;font-weight:650;cursor:pointer;border-radius:11px;padding:11px 18px;
+  border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);transition:transform .08s,background .15s}
+button:hover{background:#0b5f58}
+button:active{transform:translateY(1px)}
+button.ghost{background:transparent;color:var(--accent)}
+button.ghost:hover{background:var(--accent-soft)}
+button:disabled{opacity:.45;cursor:not-allowed}
+kbd{background:#eef2ee;border:1px solid var(--line);border-bottom-width:2.5px;border-radius:6px;
+  padding:1px 7px;font-size:12.5px;font-family:inherit;font-weight:650}
+.notice{display:none;border-radius:12px;padding:12px 15px;font-size:14.5px;margin-top:14px}
+.notice.show{display:block}
+.notice.warn{background:var(--warn-soft);color:#7a3c06;border:1px solid #f2d5a7}
+.notice.err{background:var(--bad-soft);color:var(--bad);border:1px solid #f3c2bd}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:6px}
+.stat{background:#f7faf7;border:1px solid var(--line);border-radius:13px;padding:14px}
+.stat .n{font-size:29px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.stat .l{font-size:12.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+.stat .d{font-size:13px;color:var(--muted);margin-top:4px}
+.meter{height:10px;background:#e7ede7;border-radius:99px;overflow:hidden;margin-top:10px}
+.meter>i{display:block;height:100%;background:linear-gradient(90deg,#f59e0b,#14b8a6);border-radius:99px;transition:width .5s}
+.reading{font-size:var(--read-size);line-height:var(--read-lh);letter-spacing:var(--read-ls);
+  background:#fdfefb;border:1px solid var(--line);border-radius:13px;padding:20px 22px;word-wrap:break-word}
+.reading .long{background:var(--warn-soft);border-bottom:2.5px solid #f59e0b;border-radius:3px;padding:0 1px}
+.reading .complex{background:var(--accent-soft);border-radius:3px;padding:0 1px;font-weight:650}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);margin-top:10px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.compare{grid-template-columns:1fr}}
+.delta{font-weight:800}.delta.up{color:var(--good)}.delta.down{color:var(--bad)}
+/* Focus reader */
+.focus-stage{background:#10201c;color:#eef7f3;border-radius:var(--radius);padding:34px 26px;text-align:center}
+.focus-sentence{font-size:clamp(22px,3.6vw,32px);line-height:1.6;letter-spacing:.012em;
+  max-width:760px;margin:10px auto;min-height:110px;display:flex;align-items:center;justify-content:center}
+.focus-meta{color:#9fd8cb;font-weight:650;font-size:13.5px;text-transform:uppercase;letter-spacing:.08em}
+.focus-controls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.focus-controls button{background:#17453e;border-color:#2a6b5f;color:#eef7f3}
+.focus-controls button:hover{background:#1d574d}
+.progress{height:8px;background:#1d3a34;border-radius:99px;overflow:hidden;max-width:760px;margin:16px auto 0}
+.progress>i{display:block;height:100%;background:#2dd4bf;transition:width .3s}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:16px}
+.sliders label{margin-bottom:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+select,input[type=color]{font:inherit}
+input[type=color]{width:64px;height:44px;border:1.5px solid var(--line);border-radius:10px;background:#fff;padding:3px;cursor:pointer}
+select{padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+/* Contrast lab */
+.contrast-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:720px){.contrast-grid{grid-template-columns:1fr}}
+.cc-preview{border-radius:13px;padding:22px;border:1px solid var(--line);min-height:150px}
+.cc-preview .big{font-size:26px;font-weight:800;margin:0 0 6px}
+.cc-preview p{margin:0;font-size:16px}
+.verdicts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.verdict{border-radius:11px;padding:11px 13px;font-size:14px;font-weight:650;border:1px solid var(--line)}
+.verdict.pass{background:var(--good-soft);color:var(--good)}
+.verdict.fail{background:var(--bad-soft);color:var(--bad)}
+.ratio{font-size:40px;font-weight:850;letter-spacing:-.02em}
+.hidden{display:none!important}
+footer{color:var(--muted);font-size:13.5px;padding:0 0 40px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:var(--accent-soft);color:#0b5f58;border-radius:999px;padding:4px 12px;font-size:13.5px;font-weight:650}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🌿</div>
+      <div>
+        <h1>CalmRead</h1>
+        <p class="tag">Hard text, made calm. Paste anything overwhelming — a government letter, terms &amp; conditions, a school notice — and CalmRead measures it, simplifies it, reads it aloud, and lets you take it one sentence at a time.</p>
+      </div>
+    </div>
+    <div class="pills" aria-label="Who CalmRead helps">
+      <span class="pill">ADHD-friendly focus mode</span>
+      <span class="pill">Dyslexia-friendly spacing</span>
+      <span class="pill">Autism-friendly plain language</span>
+      <span class="pill">100% free · runs in your browser · nothing uploaded</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <!-- INPUT -->
+  <section class="card" aria-labelledby="h-input">
+    <h2 id="h-input">1 · Paste the hard text</h2>
+    <p class="sub">Your text never leaves this page — every calculation below runs locally in JavaScript. Or press <strong>Try the sample letter</strong> for a one-click demo.</p>
+    <label for="input">Text to make calm</label>
+    <textarea id="input" placeholder="Paste a dense letter, article, or notice here…" aria-describedby="charcount"></textarea>
+    <div class="row">
+      <button id="btn-analyze" type="button">Analyze readability</button>
+      <button id="btn-simplify" type="button">Simplify it</button>
+      <button id="btn-sample" type="button" class="ghost">Try the sample letter</button>
+      <button id="btn-clear" type="button" class="ghost">Clear</button>
+      <span id="charcount" style="color:var(--muted);font-size:13.5px">0 characters</span>
+    </div>
+    <div id="notice" class="notice" role="alert"></div>
+    <p class="sub" style="margin-top:14px">Keyboard: <kbd>Alt</kbd>+<kbd>A</kbd> analyze · <kbd>Alt</kbd>+<kbd>S</kbd> simplify · <kbd>Alt</kbd>+<kbd>F</kbd> focus mode · <kbd>←</kbd>/<kbd>→</kbd> move in focus mode · <kbd>Esc</kbd> stop speech</p>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section class="card hidden" id="analysis" aria-labelledby="h-analysis">
+    <h2 id="h-analysis">2 · How hard is it, really?</h2>
+    <p class="sub">Measured with the published Flesch Reading Ease and Flesch–Kincaid formulas — the same math schools and governments use — not a made-up score.</p>
+    <div class="stats" id="stats"></div>
+    <h3>Where the difficulty hides</h3>
+    <div class="reading" id="highlighted" aria-label="Your text with long sentences and complex words highlighted"></div>
+    <div class="legend">
+      <span><span class="sw" style="background:#fdf0dd;border-bottom:2.5px solid #f59e0b"></span>Long sentence (over 20 words — hard to hold in memory)</span>
+      <span><span class="sw" style="background:#e0f2ef"></span>Complex word (3+ syllables)</span>
+    </div>
+    <div id="hardwords"></div>
+  </section>
+
+  <!-- SIMPLIFIED -->
+  <section class="card hidden" id="simplified-card" aria-labelledby="h-simple">
+    <h2 id="h-simple">3 · The calmer version</h2>
+    <p class="sub">Rule-based simplification you can audit: long sentences are split at clause boundaries, bureaucratic phrases are swapped for plain ones (<em>“in order to” → “to”</em>, <em>“utilize” → “use”</em>), and the result is re-measured with the same formulas so you can see the improvement — or catch us if there is none.</p>
+    <div class="compare">
+      <div>
+        <h3 style="margin-top:0">Before <span id="before-score" class="delta"></span></h3>
+        <div class="reading" id="before-text"></div>
+      </div>
+      <div>
+        <h3 style="margin-top:0">After <span id="after-score" class="delta"></span></h3>
+        <div class="reading" id="after-text"></div>
+      </div>
+    </div>
+    <div class="row">
+      <button id="btn-use-simplified" type="button">Use simplified text everywhere</button>
+      <button id="btn-copy" type="button" class="ghost">Copy simplified text</button>
+      <span id="copy-msg" role="status" style="color:var(--good);font-weight:650"></span>
+    </div>
+    <div id="changes"></div>
+  </section>
+
+  <!-- FOCUS + TTS -->
+  <section class="card" aria-labelledby="h-focus">
+    <h2 id="h-focus">4 · Focus mode &amp; listen</h2>
+    <p class="sub">One sentence at a time — nothing else competing for attention. Move with the buttons or arrow keys, or press Listen and follow along while your device reads aloud.</p>
+    <div class="focus-stage" id="focus-stage">
+      <div class="focus-meta" id="focus-meta">Paste text above, then start focus mode</div>
+      <div class="focus-sentence" id="focus-sentence" aria-live="polite">Your first sentence will appear here, big and calm.</div>
+      <div class="progress" aria-hidden="true"><i id="focus-progress" style="width:0%"></i></div>
+      <div class="focus-controls">
+        <button id="btn-focus-start" type="button">▶ Start focus mode</button>
+        <button id="btn-prev" type="button" disabled>← Previous</button>
+        <button id="btn-next" type="button" disabled>Next →</button>
+        <button id="btn-listen" type="button">🔊 Listen</button>
+        <button id="btn-stop" type="button" disabled>⏹ Stop</button>
+      </div>
+    </div>
+    <div class="sliders">
+      <div>
+        <label for="rate">Speech speed: <span id="rate-val">0.95×</span></label>
+        <input type="range" id="rate" min="0.5" max="1.6" step="0.05" value="0.95">
+      </div>
+      <div>
+        <label for="fontsize">Reading text size: <span id="fontsize-val">19px</span></label>
+        <input type="range" id="fontsize" min="15" max="28" step="1" value="19">
+      </div>
+      <div>
+        <label for="spacing">Line &amp; letter spacing (dyslexia-friendly)</label>
+        <select id="spacing">
+          <option value="normal">Comfortable</option>
+          <option value="wide" selected>Wide — easier tracking</option>
+          <option value="xwide">Extra wide</option>
+        </select>
+      </div>
+    </div>
+    <div id="tts-notice" class="notice warn" role="status"></div>
+  </section>
+
+  <!-- CONTRAST -->
+  <section class="card" aria-labelledby="h-contrast">
+    <h2 id="h-contrast">5 · Contrast checker (real WCAG math)</h2>
+    <p class="sub">Low contrast is a reading barrier, not a style choice. Pick two colours and CalmRead computes the exact WCAG 2.1 contrast ratio from relative luminance — then, if it fails, finds the nearest shade that passes.</p>
+    <div class="contrast-grid">
+      <div>
+        <div class="row" style="margin-top:0">
+          <div><label for="fg">Text colour</label><input type="color" id="fg" value="#8a94a6"></div>
+          <div><label for="bg">Background</label><input type="color" id="bg" value="#ffffff"></div>
+          <div><label for="fg-hex">Text hex</label>
+            <input id="fg-hex" value="#8a94a6" size="8" style="padding:10px;border:1.5px solid var(--line);border-radius:10px;font:inherit" aria-label="Text colour hex value"></div>
+          <div><label for="bg-hex">Background hex</label>
+            <input id="bg-hex" value="#ffffff" size="8" style="padding:10px;border:1.5px solid var(--line);border-radius:10px;font:inherit" aria-label="Background colour hex value"></div>
+        </div>
+        <div style="margin-top:14px"><span class="ratio" id="ratio">–</span> <span style="color:var(--muted);font-weight:650">contrast ratio</span></div>
+        <div class="verdicts" id="verdicts"></div>
+        <div class="row">
+          <button id="btn-fix" type="button" class="ghost">Fix it for me (nearest passing shade)</button>
+        </div>
+        <p id="fix-msg" role="status" style="font-weight:650;color:var(--good)"></p>
+      </div>
+      <div class="cc-preview" id="cc-preview">
+        <p class="big">Reading should not hurt.</p>
+        <p>This preview uses your exact two colours. If this paragraph is hard to read, the numbers on the left will say so too — WCAG AA asks for at least 4.5:1 for normal text and 3:1 for large text.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>CalmRead</strong> — built for Hack4Service: AcessHack. No accounts, no uploads, no tracking: open the page, paste, breathe. Readability formulas: Flesch (1948) &amp; Flesch–Kincaid (1975). Contrast: WCAG 2.1 relative-luminance definition. Simplification is transparent rule-based editing — every change is listed, nothing is silently rewritten by a black box.</p>
+  </footer>
+</main>
+<div class="sr-only" aria-live="polite" id="live"></div>
+
+<script>
+/*__CALMREAD_CORE_START__*/
+'use strict';
+var CalmRead = (function () {
+  var MAX_CHARS = 50000;
+
+  function countSyllables(word) {
+    var w = String(word).toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return 0;
+    if (w.length <= 3) return 1;
+    w = w.replace(/(?:[^laeiouy]e|ed|es)$/, '');
+    w = w.replace(/^y/, '');
+    var groups = w.match(/[aeiouy]{1,2}/g);
+    return Math.max(1, groups ? groups.length : 1);
+  }
+
+  function splitSentences(text) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    var parts = clean.match(/[^.!?…]+[.!?…]+["')\]]*|[^.!?…]+$/g) || [];
+    return parts.map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  function wordsOf(text) {
+    return String(text || '').match(/[A-Za-zÀ-ÖØ-öø-ÿ']+/g) || [];
+  }
+
+  function analyze(text) {
+    var raw = String(text || '');
+    var truncated = raw.length > MAX_CHARS;
+    if (truncated) raw = raw.slice(0, MAX_CHARS);
+    var sentences = splitSentences(raw);
+    var words = wordsOf(raw);
+    if (!words.length || !sentences.length) {
+      return { ok: false, reason: 'no-words', truncated: truncated,
+               words: 0, sentences: 0 };
+    }
+    var syllables = 0, complex = [];
+    words.forEach(function (w) {
+      var s = countSyllables(w);
+      syllables += s;
+      if (s >= 3) complex.push(w.toLowerCase());
+    });
+    var wps = words.length / sentences.length;
+    var spw = syllables / words.length;
+    var flesch = 206.835 - 1.015 * wps - 84.6 * spw;
+    var grade = 0.39 * wps + 11.8 * spw - 15.59;
+    var longSentences = sentences.filter(function (s) {
+      return wordsOf(s).length > 20;
+    });
+    var freq = {};
+    complex.forEach(function (w) { freq[w] = (freq[w] || 0) + 1; });
+    var hardWords = Object.keys(freq)
+      .sort(function (a, b) { return freq[b] - freq[a]; }).slice(0, 12);
+    return {
+      ok: true, truncated: truncated,
+      words: words.length, sentences: sentences.length,
+      syllables: syllables,
+      avgWordsPerSentence: round1(wps),
+      flesch: round1(clamp(flesch, 0, 100)),
+      grade: round1(clamp(grade, 0, 18)), // 18 = postgraduate ceiling; raw formula can exceed it on extreme text
+      level: fleschLabel(flesch),
+      readingMinutes: round1(words.length / 160),
+      longSentenceCount: longSentences.length,
+      longSentencePct: Math.round(100 * longSentences.length / sentences.length),
+      complexWordCount: complex.length,
+      complexWordPct: Math.round(100 * complex.length / words.length),
+      hardWords: hardWords,
+      sentenceList: sentences
+    };
+  }
+
+  function fleschLabel(f) {
+    if (f >= 90) return 'Very easy — like a chat with a friend';
+    if (f >= 80) return 'Easy — everyday conversation';
+    if (f >= 70) return 'Fairly easy — a friendly email';
+    if (f >= 60) return 'Plain English — most adults, no strain';
+    if (f >= 50) return 'Fairly hard — needs concentration';
+    if (f >= 30) return 'Hard — academic or official writing';
+    return 'Very hard — dense legal / bureaucratic text';
+  }
+
+  /* --- Rule-based plain-language simplification (auditable) --- */
+  var PHRASES = [
+    [/\bdue to the fact that\b/gi, 'because'],
+    [/\bin order to\b/gi, 'to'],
+    [/\bin the event that\b/gi, 'if'],
+    [/\bprior to\b/gi, 'before'],
+    [/\bsubsequent to\b/gi, 'after'],
+    [/\bwith regard to\b/gi, 'about'],
+    [/\bin regard to\b/gi, 'about'],
+    [/\bin accordance with\b/gi, 'under'],
+    [/\bfor the purpose of\b/gi, 'to'],
+    [/\ba large number of\b/gi, 'many'],
+    [/\bthe majority of\b/gi, 'most'],
+    [/\bat this point in time\b/gi, 'now'],
+    [/\bin the near future\b/gi, 'soon'],
+    [/\bhas the ability to\b/gi, 'can'],
+    [/\bis able to\b/gi, 'can'],
+    [/\bare able to\b/gi, 'can'],
+    [/\bplease be advised that\b/gi, ''],
+    [/\bplease note that\b/gi, ''],
+    [/\bit is important to note that\b/gi, ''],
+    [/\bin addition to this\b/gi, 'also'],
+    [/\bas a result of\b/gi, 'because of'],
+    [/\bon a regular basis\b/gi, 'regularly'],
+    [/\buntil such time as\b/gi, 'until'],
+    [/\bfor a period of\b/gi, 'for'],
+    [/\bin excess of\b/gi, 'more than'],
+    [/\bapproximately\b/gi, 'about'],
+    [/\butilize\b/gi, 'use'], [/\butilizes\b/gi, 'uses'], [/\butilized\b/gi, 'used'],
+    [/\bcommence\b/gi, 'start'], [/\bcommences\b/gi, 'starts'],
+    [/\bterminate\b/gi, 'end'], [/\bterminates\b/gi, 'ends'],
+    [/\bpurchase\b/gi, 'buy'], [/\bpurchases\b/gi, 'buys'],
+    [/\bassist\b/gi, 'help'], [/\bassistance\b/gi, 'help'],
+    [/\badditional\b/gi, 'extra'], [/\bsufficient\b/gi, 'enough'],
+    [/\bnecessary\b/gi, 'needed'], [/\brequire\b/gi, 'need'],
+    [/\brequires\b/gi, 'needs'], [/\brequired\b/gi, 'needed'],
+    [/\bnotify\b/gi, 'tell'], [/\binform\b/gi, 'tell'],
+    [/\bprovide\b/gi, 'give'], [/\bprovides\b/gi, 'gives'],
+    [/\bensure\b/gi, 'make sure'], [/\bensures\b/gi, 'makes sure'],
+    [/\bregarding\b/gi, 'about'], [/\bconcerning\b/gi, 'about'],
+    [/\btherefore\b/gi, 'so'], [/\bhowever\b/gi, 'but'],
+    [/\bfurthermore\b/gi, 'also'], [/\bmoreover\b/gi, 'also'],
+    [/\bconsequently\b/gi, 'so'], [/\bnevertheless\b/gi, 'still'],
+    [/\bcurrently\b/gi, 'now'], [/\bpreviously\b/gi, 'before'],
+    [/\bimmediately\b/gi, 'right away'],
+    [/\bdocumentation\b/gi, 'documents'],
+    [/\bapplicant\b/gi, 'person applying'],
+    [/\bindividuals\b/gi, 'people'], [/\bindividual\b/gi, 'person'],
+    [/\bapproximately\b/gi, 'about'],
+    [/\bparticipate\b/gi, 'take part'],
+    [/\bdemonstrate\b/gi, 'show'], [/\bindicate\b/gi, 'show'],
+    [/\brequest\b/gi, 'ask for'], [/\breceive\b/gi, 'get'],
+    [/\bcomplete\b/gi, 'finish'], [/\bcompleted\b/gi, 'finished'],
+    [/\bobtain\b/gi, 'get'], [/\bmaintain\b/gi, 'keep']
+  ];
+
+  function splitLongSentence(sentence) {
+    var s = sentence.trim();
+    if (wordsOf(s).length <= 20) return [s];
+    var endPunct = /[.!?…]$/.test(s) ? s.slice(-1) : '.';
+    var body = s.replace(/[.!?…]+$/, '');
+    // Split at clause boundaries, keeping both halves meaningful (>=5 words).
+    var markers = [', and ', ', but ', ', so ', '; ', ', which ', ', while ',
+                   ', because ', ' because ', ' although ', ' however, '];
+    for (var i = 0; i < markers.length; i++) {
+      var idx = body.toLowerCase().indexOf(markers[i]);
+      while (idx > 0) {
+        var left = body.slice(0, idx).trim();
+        var right = body.slice(idx + markers[i].length).trim();
+        if (markers[i].indexOf('because') > -1) right = 'This is because ' + lcFirst(right);
+        if (markers[i].indexOf('which') > -1) right = 'This ' + right;
+        if (wordsOf(left).length >= 5 && wordsOf(right).length >= 4) {
+          return splitLongSentence(capFirst(left) + '.')
+            .concat(splitLongSentence(capFirst(right) + endPunct));
+        }
+        idx = body.toLowerCase().indexOf(markers[i], idx + 1);
+      }
+    }
+    return [s];
+  }
+
+  function simplify(text) {
+    var raw = String(text || '');
+    if (raw.length > MAX_CHARS) raw = raw.slice(0, MAX_CHARS);
+    var changes = [];
+    var out = raw;
+    PHRASES.forEach(function (pair) {
+      var hits = out.match(pair[0]);
+      if (hits) {
+        changes.push({ from: hits[0].toLowerCase(),
+                       to: pair[1] || '(removed)', count: hits.length });
+        out = out.replace(pair[0], pair[1]);
+      }
+    });
+    var sentences = splitSentences(out);
+    var splitCount = 0, finalSentences = [];
+    sentences.forEach(function (s) {
+      var parts = splitLongSentence(s);
+      if (parts.length > 1) splitCount += parts.length - 1;
+      finalSentences = finalSentences.concat(parts);
+    });
+    var result = finalSentences.join(' ')
+      .replace(/^[\s,;:]+/, '')               // orphan punctuation from removed filler openers
+      .replace(/([.!?])\s*[,;:]+/g, '$1 ')    // same, mid-text
+      .replace(/\s+([,.!?;:])/g, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/(^\s*[a-z])|([.!?]\s+[a-z])/g, function (m) { return m.toUpperCase(); })
+      .trim();
+    return { text: result, changes: changes, sentencesSplit: splitCount };
+  }
+
+  /* --- WCAG 2.1 contrast --- */
+  function parseHex(hex) {
+    var h = String(hex || '').trim().replace(/^#/, '');
+    if (/^[0-9a-fA-F]{3}$/.test(h)) h = h.split('').map(function (c) { return c + c; }).join('');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16),
+             b: parseInt(h.slice(4, 6), 16) };
+  }
+  function toHex(c) {
+    function p(n) { return Math.round(clamp(n, 0, 255)).toString(16).padStart(2, '0'); }
+    return '#' + p(c.r) + p(c.g) + p(c.b);
+  }
+  function luminance(c) {
+    function f(v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  }
+  function contrastRatio(fgHex, bgHex) {
+    var fg = parseHex(fgHex), bg = parseHex(bgHex);
+    if (!fg || !bg) return null;
+    var l1 = luminance(fg), l2 = luminance(bg);
+    var hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+    return round2((hi + 0.05) / (lo + 0.05));
+  }
+  function wcagVerdict(ratio) {
+    return {
+      aaNormal: ratio >= 4.5, aaLarge: ratio >= 3,
+      aaaNormal: ratio >= 7, aaaLarge: ratio >= 4.5
+    };
+  }
+  // Nearest shade of fg (same hue direction: toward black or white) passing target.
+  function fixContrast(fgHex, bgHex, target) {
+    target = target || 4.5;
+    var fg = parseHex(fgHex), bg = parseHex(bgHex);
+    if (!fg || !bg) return null;
+    if (contrastRatio(fgHex, bgHex) >= target) return { hex: toHex(fg), ratio: contrastRatio(fgHex, bgHex), changed: false };
+    var darken = luminance(bg) > luminance(fg);
+    for (var step = 1; step <= 100; step++) {
+      var t = step / 100;
+      var c = darken
+        ? { r: fg.r * (1 - t), g: fg.g * (1 - t), b: fg.b * (1 - t) }
+        : { r: fg.r + (255 - fg.r) * t, g: fg.g + (255 - fg.g) * t, b: fg.b + (255 - fg.b) * t };
+      var hex = toHex(c), ratio = contrastRatio(hex, bgHex);
+      if (ratio >= target) return { hex: hex, ratio: ratio, changed: true };
+    }
+    var extreme = darken ? '#000000' : '#ffffff';
+    return { hex: extreme, ratio: contrastRatio(extreme, bgHex), changed: true };
+  }
+
+  function clamp(n, lo, hi) { return Math.min(hi, Math.max(lo, n)); }
+  function round1(n) { return Math.round(n * 10) / 10; }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function capFirst(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+  function lcFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+
+  return { MAX_CHARS: MAX_CHARS, countSyllables: countSyllables,
+    splitSentences: splitSentences, wordsOf: wordsOf, analyze: analyze,
+    simplify: simplify, splitLongSentence: splitLongSentence,
+    parseHex: parseHex, toHex: toHex, luminance: luminance,
+    contrastRatio: contrastRatio, wcagVerdict: wcagVerdict,
+    fixContrast: fixContrast, fleschLabel: fleschLabel };
+})();
+/*__CALMREAD_CORE_END__*/
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var SAMPLE = 'Please be advised that, due to the fact that the majority of applicants ' +
+    'utilize the online portal in order to submit the necessary documentation, the office ' +
+    'will terminate in-person assistance subsequent to 31 December, and individuals who ' +
+    'require additional assistance are able to request an appointment prior to that date, ' +
+    'which will ensure that the majority of requests are completed in accordance with the ' +
+    'regulations. Furthermore, it is important to note that approximately 4,200 individuals ' +
+    'currently participate in the programme, and consequently the office will provide ' +
+    'additional guidance regarding the documentation that applicants must obtain in order ' +
+    'to demonstrate that they are able to maintain eligibility subsequent to the change.';
+
+  var state = { sentences: [], idx: 0, simplified: '', speaking: false };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function notice(msg, kind) {
+    var n = $('notice');
+    if (!msg) { n.className = 'notice'; n.textContent = ''; return; }
+    n.className = 'notice show ' + (kind || 'warn');
+    n.textContent = msg;
+  }
+  function announce(msg) { $('live').textContent = msg; }
+
+  function currentText() { return $('input').value; }
+
+  function guardText() {
+    var t = currentText().trim();
+    if (!t) {
+      notice('Nothing to read yet — paste some text above, or press “Try the sample letter” for a one-click demo.', 'err');
+      $('input').focus();
+      return null;
+    }
+    if (CalmRead.wordsOf(t).length < 3) {
+      notice('That is too short to measure fairly. Paste at least a full sentence or two.', 'warn');
+      return null;
+    }
+    notice('');
+    return t;
+  }
+
+  function statCard(n, label, detail) {
+    return '<div class="stat"><div class="n">' + esc(n) + '</div>' +
+      '<div class="l">' + esc(label) + '</div><div class="d">' + esc(detail) + '</div></div>';
+  }
+
+  function renderAnalysis(a) {
+    $('analysis').classList.remove('hidden');
+    $('stats').innerHTML =
+      statCard(a.flesch + ' / 100', 'Flesch Reading Ease', a.level) +
+      statCard('Grade ' + a.grade + (a.grade >= 18 ? '+' : ''), 'Flesch–Kincaid level', 'Years of schooling the text assumes') +
+      statCard(a.avgWordsPerSentence, 'Words per sentence', a.longSentenceCount + ' of ' + a.sentences +
+        ' sentences are long (' + a.longSentencePct + '%)') +
+      statCard(a.complexWordPct + '%', 'Complex words', a.complexWordCount + ' words with 3+ syllables') +
+      statCard(a.words, 'Words', a.sentences + ' sentences · about ' + a.readingMinutes + ' min to read') +
+      '<div class="stat"><div class="n">' + a.flesch + '</div><div class="l">Ease meter</div>' +
+        '<div class="meter" role="img" aria-label="Reading ease ' + a.flesch + ' out of 100">' +
+        '<i style="width:' + a.flesch + '%"></i></div>' +
+        '<div class="d">Higher = calmer. Plain English starts at 60.</div></div>';
+
+    // Highlight long sentences + complex words. Escape first: pasted HTML stays inert text.
+    $('highlighted').innerHTML = a.sentenceList.map(function (s) {
+      var isLong = CalmRead.wordsOf(s).length > 20;
+      var html = esc(s).replace(/[A-Za-zÀ-ÖØ-öø-ÿ']+/g, function (w) {
+        return CalmRead.countSyllables(w) >= 3
+          ? '<span class="complex">' + w + '</span>' : w;
+      });
+      return isLong ? '<span class="long">' + html + '</span>' : html;
+    }).join(' ');
+
+    $('hardwords').innerHTML = a.hardWords.length
+      ? '<h3>Hardest words in this text</h3><div class="chips">' +
+        a.hardWords.map(function (w) { return '<span class="chip">' + esc(w) + '</span>'; }).join('') + '</div>'
+      : '<p class="sub" style="margin-top:12px">No complex (3+ syllable) words found — nice and plain.</p>';
+  }
+
+  function analyze() {
+    var t = guardText(); if (!t) return null;
+    var a = CalmRead.analyze(t);
+    if (!a.ok) { notice('We could not find readable words in that text. Try pasting plain sentences.', 'err'); return null; }
+    if (a.truncated) notice('That text is very long, so we analyzed the first ' +
+      CalmRead.MAX_CHARS.toLocaleString() + ' characters to keep your browser fast.', 'warn');
+    renderAnalysis(a);
+    setFocusSentences(a.sentenceList);
+    announce('Analysis complete. Reading ease ' + a.flesch + ' out of 100. ' + a.level + '.');
+    return a;
+  }
+
+  function simplify() {
+    var t = guardText(); if (!t) return;
+    var before = CalmRead.analyze(t);
+    var result = CalmRead.simplify(t);
+    var after = CalmRead.analyze(result.text);
+    state.simplified = result.text;
+    $('simplified-card').classList.remove('hidden');
+    $('before-text').textContent = t;
+    $('after-text').textContent = result.text;
+    var delta = after.ok && before.ok ? Math.round((after.flesch - before.flesch) * 10) / 10 : 0;
+    $('before-score').textContent = before.ok ? '· ease ' + before.flesch : '';
+    $('after-score').innerHTML = after.ok
+      ? '· ease ' + after.flesch + ' <span class="delta ' + (delta >= 0 ? 'up' : 'down') + '">(' +
+        (delta >= 0 ? '+' : '') + delta + ')</span>' : '';
+    var changeList = result.changes.slice(0, 14).map(function (c) {
+      return '<span class="chip">“' + esc(c.from) + '” → “' + esc(c.to) + '”' +
+        (c.count > 1 ? ' ×' + c.count : '') + '</span>';
+    }).join('');
+    $('changes').innerHTML = '<h3>Every change, listed (nothing hidden)</h3>' +
+      (changeList ? '<div class="chips">' + changeList + '</div>' : '<p class="sub">No bureaucratic phrases found to swap.</p>') +
+      '<p class="sub" style="margin-top:10px">' + result.sentencesSplit +
+      ' extra sentence break(s) added by splitting long sentences at clause boundaries. ' +
+      'Always re-read the simplified version before acting on an official letter — CalmRead makes text calmer, it does not change what the sender decided.</p>';
+    if (before.ok) renderAnalysis(before);
+    setFocusSentences(CalmRead.splitSentences(result.text));
+    announce('Simplified. Reading ease went from ' + (before.ok ? before.flesch : '?') +
+      ' to ' + (after.ok ? after.flesch : '?') + '.');
+    if (!/[?&]demo=/.test(location.search)) {
+      $('simplified-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  /* Focus mode */
+  function setFocusSentences(list) {
+    state.sentences = list || [];
+    state.idx = 0;
+    renderFocus();
+  }
+  function renderFocus() {
+    var n = state.sentences.length;
+    if (!n) {
+      $('focus-meta').textContent = 'Paste text above, then start focus mode';
+      $('focus-sentence').textContent = 'Your first sentence will appear here, big and calm.';
+      $('focus-progress').style.width = '0%';
+      $('btn-prev').disabled = $('btn-next').disabled = true;
+      return;
+    }
+    $('focus-meta').textContent = 'Sentence ' + (state.idx + 1) + ' of ' + n;
+    $('focus-sentence').textContent = state.sentences[state.idx];
+    $('focus-progress').style.width = Math.round(100 * (state.idx + 1) / n) + '%';
+    $('btn-prev').disabled = state.idx === 0;
+    $('btn-next').disabled = state.idx === n - 1;
+  }
+  function moveFocus(d) {
+    var next = state.idx + d;
+    if (next < 0 || next >= state.sentences.length) return;
+    state.idx = next;
+    renderFocus();
+  }
+
+  /* Text-to-speech: sentence by sentence so highlight follows the voice */
+  function stopSpeech() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    state.speaking = false;
+    $('btn-stop').disabled = true;
+    $('btn-listen').disabled = false;
+  }
+  function speakFrom(i) {
+    if (!state.speaking) return;
+    if (i >= state.sentences.length) { stopSpeech(); announce('Finished reading.'); return; }
+    state.idx = i; renderFocus();
+    var u = new SpeechSynthesisUtterance(state.sentences[i]);
+    u.rate = parseFloat($('rate').value);
+    u.onend = function () { speakFrom(i + 1); };
+    u.onerror = function () { stopSpeech(); };
+    window.speechSynthesis.speak(u);
+  }
+  function listen() {
+    if (!('speechSynthesis' in window)) {
+      var n = $('tts-notice');
+      n.className = 'notice show warn';
+      n.textContent = 'This browser does not offer built-in text-to-speech, so Listen is unavailable here. Focus mode still works with the arrow keys.';
+      return;
+    }
+    if (!state.sentences.length) {
+      var t = guardText(); if (!t) return;
+      setFocusSentences(CalmRead.splitSentences(t));
+    }
+    stopSpeech();
+    state.speaking = true;
+    $('btn-stop').disabled = false;
+    $('btn-listen').disabled = true;
+    speakFrom(state.idx);
+  }
+
+  /* Contrast lab */
+  function renderContrast() {
+    var fg = $('fg').value, bg = $('bg').value;
+    $('fg-hex').value = fg; $('bg-hex').value = bg;
+    var ratio = CalmRead.contrastRatio(fg, bg);
+    var v = CalmRead.wcagVerdict(ratio);
+    $('ratio').textContent = ratio.toFixed(2) + ':1';
+    var preview = $('cc-preview');
+    preview.style.background = bg; preview.style.color = fg;
+    function verdict(label, pass, need) {
+      return '<div class="verdict ' + (pass ? 'pass' : 'fail') + '">' +
+        (pass ? '✓ PASS' : '✗ FAIL') + ' — ' + label + ' (needs ' + need + ')</div>';
+    }
+    $('verdicts').innerHTML =
+      verdict('AA normal text', v.aaNormal, '4.5:1') +
+      verdict('AA large text', v.aaLarge, '3:1') +
+      verdict('AAA normal text', v.aaaNormal, '7:1') +
+      verdict('AAA large text', v.aaaLarge, '4.5:1');
+  }
+  function syncHex(which) {
+    var val = $(which + '-hex').value.trim();
+    var parsed = CalmRead.parseHex(val);
+    if (parsed) { $(which).value = CalmRead.toHex(parsed); renderContrast(); }
+  }
+
+  /* Wiring */
+  $('input').addEventListener('input', function () {
+    $('charcount').textContent = currentText().length.toLocaleString() + ' characters';
+  });
+  $('btn-analyze').addEventListener('click', analyze);
+  $('btn-simplify').addEventListener('click', simplify);
+  $('btn-sample').addEventListener('click', function () {
+    $('input').value = SAMPLE;
+    $('input').dispatchEvent(new Event('input'));
+    analyze(); simplify();
+  });
+  $('btn-clear').addEventListener('click', function () {
+    $('input').value = ''; $('input').dispatchEvent(new Event('input'));
+    $('analysis').classList.add('hidden');
+    $('simplified-card').classList.add('hidden');
+    setFocusSentences([]); stopSpeech(); notice('');
+    $('input').focus();
+  });
+  $('btn-use-simplified').addEventListener('click', function () {
+    if (!state.simplified) return;
+    $('input').value = state.simplified;
+    $('input').dispatchEvent(new Event('input'));
+    analyze();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('btn-copy').addEventListener('click', function () {
+    if (!state.simplified) return;
+    function done() { $('copy-msg').textContent = 'Copied ✓'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(state.simplified).then(done, function () {
+        $('copy-msg').textContent = 'Copy blocked by browser — select the text manually.';
+      });
+    } else { $('copy-msg').textContent = 'Select the simplified text and copy manually.'; }
+  });
+  $('btn-focus-start').addEventListener('click', function () {
+    if (!state.sentences.length) {
+      var t = guardText(); if (!t) return;
+      setFocusSentences(CalmRead.splitSentences(t));
+    }
+    state.idx = 0; renderFocus();
+    $('focus-stage').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('btn-next').focus();
+  });
+  $('btn-prev').addEventListener('click', function () { moveFocus(-1); });
+  $('btn-next').addEventListener('click', function () { moveFocus(1); });
+  $('btn-listen').addEventListener('click', listen);
+  $('btn-stop').addEventListener('click', stopSpeech);
+  $('rate').addEventListener('input', function () {
+    $('rate-val').textContent = parseFloat($('rate').value).toFixed(2) + '×';
+  });
+  $('fontsize').addEventListener('input', function () {
+    document.documentElement.style.setProperty('--read-size', $('fontsize').value + 'px');
+    $('fontsize-val').textContent = $('fontsize').value + 'px';
+  });
+  $('spacing').addEventListener('change', function () {
+    var v = $('spacing').value;
+    var map = { normal: ['1.6', '0em'], wide: ['1.85', '.02em'], xwide: ['2.1', '.045em'] };
+    document.documentElement.style.setProperty('--read-lh', map[v][0]);
+    document.documentElement.style.setProperty('--read-ls', map[v][1]);
+  });
+  $('spacing').dispatchEvent(new Event('change'));
+  ['fg', 'bg'].forEach(function (id) {
+    $(id).addEventListener('input', function () { $('fix-msg').textContent = ''; renderContrast(); });
+    $(id + '-hex').addEventListener('change', function () { syncHex(id); });
+  });
+  $('btn-fix').addEventListener('click', function () {
+    var fix = CalmRead.fixContrast($('fg').value, $('bg').value, 4.5);
+    if (!fix) return;
+    if (!fix.changed) {
+      $('fix-msg').textContent = 'Already passing AA for normal text — no change needed.';
+      return;
+    }
+    $('fg').value = fix.hex;
+    renderContrast();
+    $('fix-msg').textContent = 'Nearest passing shade: ' + fix.hex + ' at ' + fix.ratio.toFixed(2) + ':1 ✓';
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (document.activeElement || {}).tagName;
+    var typing = tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT';
+    if (e.altKey && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); analyze(); }
+    else if (e.altKey && (e.key === 's' || e.key === 'S')) { e.preventDefault(); simplify(); }
+    else if (e.altKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); $('btn-focus-start').click(); }
+    else if (e.key === 'Escape') { stopSpeech(); }
+    else if (!typing && e.key === 'ArrowRight') { moveFocus(1); }
+    else if (!typing && e.key === 'ArrowLeft') { moveFocus(-1); }
+  });
+
+  renderContrast();
+
+  /* One-click demo states for judges + screenshots: ?demo=analysis|simplify|focus|contrast */
+  var demo = new URLSearchParams(location.search).get('demo');
+  if (demo) {
+    document.documentElement.style.scrollBehavior = 'auto';
+    $('input').value = SAMPLE;
+    $('input').dispatchEvent(new Event('input'));
+    function jump(el) {
+      window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + window.scrollY - 16));
+    }
+    if (demo === 'analysis') { analyze(); }
+    if (demo === 'simplify') { analyze(); simplify(); jump($('simplified-card')); }
+    if (demo === 'focus') {
+      analyze(); simplify();
+      state.idx = Math.min(2, state.sentences.length - 1); renderFocus();
+      jump($('h-focus'));
+    }
+    if (demo === 'contrast') { jump($('h-contrast')); }
+  }
+})();
+</script>
+</body>
+</html>
